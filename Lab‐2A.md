@@ -170,6 +170,7 @@ if rf.role != ROLE_CANDIDATES {
 ## RequestVote和AppendEntries
 ### RequestVote
 > 用于投票选举环节，各节点处理接受到的RequestVote RPC请求并返回RequestVoteReply
+>
 > If votedFor is null or candidateld, and candidate's log is at least as up-to-date as receiver's log, grant vote.
 
 ```go
