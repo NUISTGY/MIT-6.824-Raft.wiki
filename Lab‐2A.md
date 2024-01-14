@@ -171,6 +171,25 @@ if rf.role != ROLE_CANDIDATES {
 ### RequestVote
 > 用于投票选举环节，各节点处理接受到的RequestVote RPC请求并返回RequestVoteReply
 If votedFor is null or candidateld, and candidate's log is at least as up-to-date as receiver's log, grant vote.
+
+```go
+lastLogTerm := 0
+if len(rf.log) != 0 {
+	lastLogTerm = rf.log[len(rf.log)-1].Term
+}
+if args.LastLogTerm < lastLogTerm || args.LastLogIndex < len(rf.log) {return}
+```
+
+上面这段代码细说一下。为什么投不投还得判断日志的term和index？
+
+如果一个follower落后了leader若干条日志（没有漏一整个任期），那么下次选举中， 按照领导者选举里的规则，它有可能当选leader。它在当选新leader后就永远也无
+法补上之前缺失的那部分日志，从而造成状态机之间的不一致。 所以需要对领导者选举增加一个限制，保证被选出来的leader一定包含了之前各任期的所有被提交的日志条目。
+
+Raft通过比较两份日志中最后一条日志条目的索引值和任期号来定义谁的日志比较新：
+
+- 如果两份日志最后条目的任期号不同，那么任期号大的日志更“新"。
+- 如果两份日志最后条目的任期号相同，那么日志较长的那个更“新”
+
 日志操作lab-2A不实现。
 ### AppendEntries
 > 用于选举后定期到心跳环节，各节点处理接受到的AppendEntries RPC请求并返回AppendEntriesReply
