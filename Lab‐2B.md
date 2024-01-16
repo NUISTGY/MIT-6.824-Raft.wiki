@@ -1,3 +1,5 @@
+![日志复制](https://i0.imgs.ovh/2024/01/16/h7lEd.png)
+
 ## Start函数详解
 
 ### 调用者
@@ -19,12 +21,44 @@ Start函数会返回3个值:
 3. Start函数启动了一次新的日志复制,将日志条目复制给其他服务器。
 4. 它实现了Raft算法中Leader的核心功能之一。
 
-### 与Raft算法的关系  
-- 当客户端向Leader发起请求时,调用Start函数
-- Start函数生成日志条目,发起复制
-- 日志条目被复制到大多数服务器上时,命令就被提交了
-- Start函数实现了Leader接收请求的入口逻辑
-- Start函数启动了一次Raft协议的日志复制流程
+```go
+/![日志复制](https://i0.imgs.ovh/2024/01/16/h7lEd.png)/ Start
+// the service using Raft (e.g. a k/v server) wants to start
+// agreement on the next command to be appended to Raft's log. if this
+// server isn't the leader, returns false. otherwise start the
+// agreement and return immediately. there is no guarantee that this
+// command will ever be committed to the Raft log, since the leader
+// may fail or lose an election. even if the Raft instance has been killed,
+// this function should return gracefully.
+//
+// the first return value is the index that the command will appear at
+// if it's ever committed. the second return value is the current
+// term. the third return value is true if this server believes it is
+// the leader.
+func (rf *Raft) Start(command interface{}) (int, int, bool) {
+	index := -1
+	term := -1
+	isLeader := true
 
-### 总结
-Start函数是Leader接收客户端请求的入口,它启动了Raft日志复制流程,实现了Leader的核心功能之一。
+	// Your code here (2B).
+	rf.mu.Lock()
+	defer rf.mu.Unlock()
+
+	//只能往leader上附加日志，其他角色不接受该操作
+	if rf.role != ROLE_LEADER {
+		return -1, -1, false
+	}
+
+	log := LogEntry{
+		Command: command,
+		Term:    rf.currentTerm,
+	}
+	rf.log = append(rf.log, log)
+	index = len(rf.log)
+	term = rf.currentTerm
+	rf.persist()
+
+	DPrintf("Leader-Node[%d] add new Command[%d], logIndex[%d] currentTerm[%d]", rf.me, log.Command, index, term)
+	return index, term, isLeader
+}
+```
