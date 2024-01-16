@@ -79,3 +79,82 @@ func (rf *Raft) Start(command interface{}) (int, int, bool) {
 			rf.matchIndex[i] = 0
 		}
 ```
+
+## appendEntriesLoop函数修改（核心）
+```go
+for peerId := 0; peerId < len(rf.peers); peerId++ {
+				if peerId == rf.me {
+					continue
+				}
+
+				//初始化RPC请求参数并填充
+				args := AppendEntriesArgs{}
+				args.Term = rf.currentTerm
+				args.LeaderId = rf.me
+				args.PrevLogIndex = rf.nextIndex[peerId] - 1
+				if args.PrevLogIndex > 0 {
+					args.PrevLogTerm = rf.log[args.PrevLogIndex-1].Term
+				}
+				args.Entries = make([]LogEntry, 0)
+				args.Entries = append(args.Entries, rf.log[rf.nextIndex[peerId]-1:]...)
+				args.LeaderCommit = rf.commitIndex
+				DPrintf("RaftNode[%d] appendEntries starts,  currentTerm[%d] peer[%d] logIndex=[%d] nextIndex[%d] matchIndex[%d] args.Entries[%d] commitIndex[%d]",
+					rf.me, rf.currentTerm, peerId, len(rf.log), rf.nextIndex[peerId], rf.matchIndex[peerId], len(args.Entries), rf.commitIndex)
+
+				go func(id int, args *AppendEntriesArgs) {
+					reply := AppendEntriesReply{}
+					if ok := rf.sendAppendEntries(id, args, &reply); ok {
+						rf.mu.Lock()
+						defer rf.mu.Unlock()
+						if reply.Term > rf.currentTerm { // 变成follower
+							rf.role = ROLE_FOLLOWER
+							rf.leaderId = -1
+							rf.currentTerm = reply.Term
+							rf.votedFor = -1
+							rf.persist()
+						}
+						if reply.Success {
+							// leader中该peerId对应的nextIndex和matchIndex增加
+							rf.nextIndex[id] += len(args.Entries)
+							rf.matchIndex[id] = rf.nextIndex[id] - 1
+
+							// 计算所有服务器的matchIndex
+							// 排序后取中位数
+							// 不包括自己在内
+							sortedMatchIndex := make([]int, 0)
+							sortedMatchIndex = append(sortedMatchIndex, len(rf.log))
+							for i := 0; i < len(rf.peers); i++ {
+								if i == rf.me {
+									continue
+								}
+								sortedMatchIndex = append(sortedMatchIndex, rf.matchIndex[i])
+							}
+							sort.Ints(sortedMatchIndex)
+
+							// 更新commitIndex
+							// 如果中位数大于当前commitIndex且term匹配才更新,保证一致性
+							// 不同term仅完成复制，不更新commitIndex
+							newCommitIndex := sortedMatchIndex[len(rf.peers)/2]
+							if newCommitIndex > rf.commitIndex &&
+								rf.log[newCommitIndex-1].Term == rf.currentTerm {
+								rf.commitIndex = newCommitIndex
+							}
+							// 如果复制失败，则重置nextIndex，注意不能为0
+						} else {
+							rf.nextIndex[id] -= 1
+							if rf.nextIndex[id] < 1 {
+								rf.nextIndex[id] = 1
+							}
+						}
+						DPrintf("RaftNode[%d] appendEntries ends, peerTerm[%d] myCurrentTerm[%d] myRole[%s]", rf.me, reply.Term, rf.currentTerm, rf.role)
+					}
+				}(peerId, &args)
+			}
+```
+
+### 重点关注if reply.Success {...}内部
+
+1. leader中该peerId对应的nextIndex和matchIndex增加
+2. sort.Ints(sortedMatchIndex)利用排序取中位数法得到大多数节点的复制进度
+3. 严格遵守论文fig.8! term匹配才更新, 不同term仅完成复制，不更新commitIndex,具体原因见图片笔记
+4. 复制失败，则重置nextIndex，注意不能为0
