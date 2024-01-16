@@ -158,3 +158,77 @@ for peerId := 0; peerId < len(rf.peers); peerId++ {
 2. sort.Ints(sortedMatchIndex)利用排序取中位数法得到大多数节点的复制进度
 3. 严格遵守论文fig.8! term匹配才更新, 不同term仅完成复制，不更新commitIndex,具体原因见图片笔记
 4. 复制失败，则重置nextIndex，注意不能为0
+
+## AppendEntries函数修改（核心）
+```go
+// applyLogLoop 定期检查是否有新的日志需要提交给应用层
+// for lab-2b
+	// 如果本地没有前一个日志（PrevLogIndex）的话，那么false
+	if len(rf.log) < args.PrevLogIndex {
+		return
+	}
+	// 如果本地有前一个日志的话，那么term必须相同，否则false
+	if args.PrevLogIndex > 0 && rf.log[args.PrevLogIndex-1].Term != args.PrevLogTerm {
+		return
+	}
+
+	for i, logEntry := range args.Entries {
+		index := args.PrevLogIndex + i + 1
+		if index > len(rf.log) {
+			rf.log = append(rf.log, logEntry)
+		} else {
+			if rf.log[index-1].Term != logEntry.Term {
+				rf.log = rf.log[:index-1]         // 删除当前以及后续所有log
+				rf.log = append(rf.log, logEntry) // 把新log加入进来
+			} // term一样啥也不用做，继续向后比对Log
+		}
+	}
+
+	rf.persist()
+
+	// 更新提交下标
+	if args.LeaderCommit > rf.commitIndex {
+		rf.commitIndex = args.LeaderCommit
+		if len(rf.log) < rf.commitIndex {
+			rf.commitIndex = len(rf.log)
+		}
+	}
+	reply.Success = true
+```
+> 这里新增代码逻辑主要用于处理日志复制以及相关属性更新。for循环中的强行覆盖复制符合论文描述，具体细节不再阐述。
+
+## applyLogLoop
+
+> Lab-2b新增函数，在Make函数中通过`go rf.applyLogLoop(applyCh)`启动。定时把节点中已经提交的日志apply到应用层。代码中的server.go和config.go会需要使用applyCh
+
+```go
+// applyLogLoop 定期检查是否有新的日志需要提交给应用层
+// 它会一直运行直到这个 Raft 节点被 kill
+func (rf *Raft) applyLogLoop(applyCh chan ApplyMsg) {
+	for !rf.killed() {
+		time.Sleep(10 * time.Millisecond)
+
+		var appliedMsgs = make([]ApplyMsg, 0)
+
+		func() {
+			rf.mu.Lock()
+			defer rf.mu.Unlock()
+
+			for rf.commitIndex > rf.lastApplied {
+				rf.lastApplied += 1
+				appliedMsgs = append(appliedMsgs, ApplyMsg{
+					CommandValid: true,
+					Command:      rf.log[rf.lastApplied-1].Command,
+					CommandIndex: rf.lastApplied,
+					CommandTerm:  rf.log[rf.lastApplied-1].Term,
+				})
+				DPrintf("RaftNode[%d] applyLog, currentTerm[%d] lastApplied[%d] commitIndex[%d]", rf.me, rf.currentTerm, rf.lastApplied, rf.commitIndex)
+			}
+		}()
+		// 释放锁,向应用层提交日志
+		for _, msg := range appliedMsgs {
+			applyCh <- msg
+		}
+	}
+}
+```
