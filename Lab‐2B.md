@@ -1,4 +1,7 @@
-![日志复制](https://i0.imgs.ovh/2024/01/16/h7lEd.png)
+## 论文笔记
+> 个人认为Lab-2b的日志复制部分细节很多，故在此详细记录
+
+![日志复制](https://github.com/NUISTGY/MIT-6.824-Raft/blob/lab-2b/docs/log.png?raw=true)
 
 ## Start函数详解
 
@@ -61,4 +64,18 @@ func (rf *Raft) Start(command interface{}) (int, int, bool) {
 	DPrintf("Leader-Node[%d] add new Command[%d], logIndex[%d] currentTerm[%d]", rf.me, log.Command, index, term)
 	return index, term, isLeader
 }
+```
+
+## electionLoop函数修改
+> 此函数内部新增如下内容：nextIndex设置为leader当前最大日志长度+1，matchIndex置为0
+```go
+	// for lab-2b. 新选举出来的leader要刷新nextIndex和matchIndex
+		rf.nextIndex = make([]int, len(rf.peers))
+		for i := 0; i < len(rf.peers); i++ {
+			rf.nextIndex[i] = len(rf.log) + 1
+		}
+		rf.matchIndex = make([]int, len(rf.peers))
+		for i := 0; i < len(rf.peers); i++ {
+			rf.matchIndex[i] = 0
+		}
 ```
