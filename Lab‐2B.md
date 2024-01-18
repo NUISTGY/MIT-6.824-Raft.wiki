@@ -158,7 +158,7 @@ for peerId := 0; peerId < len(rf.peers); peerId++ {
 1. leader中该peerId对应的nextIndex和matchIndex增加
 2. sort.Ints(sortedMatchIndex)利用排序取中位数法得到大多数节点的复制进度
 3. 严格遵守论文fig.8! term匹配才更新, 不同term仅完成复制，不更新commitIndex,具体原因见图片笔记
-4. 复制失败，则重置nextIndex，注意不能为0
+4. 复制失败，则重置nextIndex -= 1，注意不能为0
 
 ## AppendEntries函数修改（核心）
 ```go
