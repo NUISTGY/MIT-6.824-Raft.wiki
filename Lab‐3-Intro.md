@@ -1,3 +1,5 @@
+> https://pdos.csail.mit.edu/6.824/labs/lab-kvraft.html
+
 在本实验中，您将使用第二实验中的Raft库构建一个容错的键值存储服务。您的键值服务将是一个复制状态机，由多个使用Raft进行复制的键值服务器组成。您的键值服务应在大多数服务器仍然存活且能够通信的情况下继续处理客户端请求，即使存在其他故障或网络分区。完成实验3后，您将已经实现了Raft交互图中显示的所有部分（Clerk、Service和Raft）。
 
 客户端可以向键值服务发送三种不同的RPC：Put(key, value)、Append(key, arg)和Get(key)。服务维护一个简单的键值对数据库，其中键和值都是字符串。Put(key, value)用于替换数据库中特定键的值，Append(key, arg)用于将arg追加到键的值，Get(key)用于获取键的当前值。对于不存在的键的Get应返回空字符串。对不存在的键的Append应像Put一样操作。每个客户端通过一个具有Put/Append/Get方法的Clerk与服务进行通信。Clerk管理与服务器的RPC交互。
