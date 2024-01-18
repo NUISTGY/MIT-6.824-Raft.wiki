@@ -112,6 +112,7 @@ for peerId := 0; peerId < len(rf.peers); peerId++ {
 							rf.currentTerm = reply.Term
 							rf.votedFor = -1
 							rf.persist()
+                                                        return // 身份变更，及时中断退出
 						}
 						if reply.Success {
 							// leader中该peerId对应的nextIndex和matchIndex增加
