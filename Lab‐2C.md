@@ -40,6 +40,64 @@ func (rf *Raft) readPersist(data []byte) {
 - 按论文要求，当currentTerm、voteFor、log[]发生更新后，调用persister()将它们持久化下来
 - 核心是通过persister结构体来实现的，框架中已给出：`persister.go`，本质是通过persister结构体以及相关方法存储在内存中
 
+> 至于为什么这里只持久化这三个信息呢？先回顾一下raft结构体：
+
+```go
+// Raft
+// A Go object implementing a single Raft peer.
+type Raft struct {
+	mu        sync.Mutex          // Lock to protect shared access to this peer's state
+	peers     []*labrpc.ClientEnd // RPC end points of all peers
+	persister *Persister          // Object to hold this peer's persisted state
+	me        int                 // this peer's index into peers[]
+	dead      int32               // set by Kill()
+
+	// Your data here (2A, 2B, 2C).
+	// Look at the paper's Figure 2 for a description of what
+	// state a Raft server must maintain.
+
+	// Persistent state on all servers
+	currentTerm int         // 见过的最大任期 (initialized to 0 on first boot, increases monotonically)
+	votedFor    int         // 记录在currentTerm任期投票给谁了 (or null if none)
+	log         []*LogEntry // 日志记录集 (first index is 1)
+
+	// Volatile state on all servers
+	commitIndex int // 已知的最大已提交索引
+	lastApplied int // 当前应用到状态机的索引 (initialized to 0, increases monotonically)
+
+	// Volatile state on leaders（成为leader时重置）
+	nextIndex  []int //	for each server, index of the next log entry to send to that server (initialized to leader last log index + 1)
+	matchIndex []int // for each server, index of highest log entry known to be replicated on server (initialized to 0, increases monotonically)
+
+	// others on all servers
+	role           string    // 角色
+	leaderId       int       // leader的id
+	lastActiveTime time.Time // 最近一次活跃时间（刷新时机：收到leader AppendEntries心跳、给其他candidates投票、请求其他节点投票）
+	heartBeatTime  time.Time // 最近一次心跳时间，作为leader，每隔固定毫秒向手下发送心跳包的时间
+}
+```
+
+> 再看一下make函数内部的一些代码：
+
+```go
+func Make(peers []*labrpc.ClientEnd, me int, persister *Persister, applyCh chan ApplyMsg) *Raft {
+	rf := &Raft{}
+	rf.peers = peers
+	rf.persister = persister
+	rf.me = me
+
+	// Your initialization code here (2A, 2B, 2C).
+	rf.role = ROLE_FOLLOWER
+	rf.votedFor = -1
+	rf.leaderId = -1
+	rf.lastActiveTime = time.Now()
+	// initialize from state persisted before a crash
+	rf.readPersist(persister.ReadRaftState())
+        ...
+```
+
+这里可以看出来make函数初始化了大部分数据，nextIndex、matchIndex其实是不必要的因为这个是leader结点负责存储，再说如果是leader挂了那么再恢复后已经有新leader来指挥了，所以没必要。重要的就是currentTerm、voteFor、log[]这三个，节点恢复初始化时候会把这三个信息填进去，其实就是借尸还魂。
+
 ### 关于persister（额外说明）
 
 ```go
