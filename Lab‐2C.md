@@ -39,3 +39,6 @@ func (rf *Raft) readPersist(data []byte) {
 
 - 按论文要求，当currentTerm、voteFor、log[]发生更新后，调用persister()将它们持久化下来
 - 核心是通过persister结构体来实现的，框架中已给出：`persister.go`，本质是通过persister结构体以及相关方法存储在内存中
+
+## 回退优化（重点）
+> 在执行 go test -run TestFigure8Unreliable2C 这个案例时候过不了，分析是日志同步协调太慢，导致单测超时失败，这个Case通过制造网络分区产生了2个leader，然后不> 断的向2个leader都写入日志，导致产生了2个很长的歧义链。当网络分区恢复后，2个歧义链之间日志同步过程，会因为不断的prevLogTerm冲突导致nextIndex不断回退，因为每次只> 回退1位，进而耗时非常长。需要对log复制逻辑进行优化。
