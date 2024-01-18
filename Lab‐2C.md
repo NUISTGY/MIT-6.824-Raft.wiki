@@ -77,6 +77,12 @@ Raft 论文包含了一些可选的有趣功能。在 6.824 中,我们要求学�
 
 - 如果它没有找到任期等于该任期的条目,它应该设置 `nextIndex = conflictIndex`。
 
+**总结**
+
+1. 如果在leader中也有这个term的日志，则从leader日志中该term最后一次出现的位置开始尝试同步，避免给follower错过这个term的任何一条日志
+
+2. 如果冲突term在leader里压根不在，则从follower日志该term首次出现的下标开始同步，因为leader压根没有这个term的日志，相当于对follower截断
+
 ## AppendEntries
 
 ```go
