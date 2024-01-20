@@ -95,6 +95,7 @@ func (ck *Clerk) Get(key string) string {
 		// 没找到leader，重新选择leader
 		ck.mu.Lock()
 		leaderId = (leaderId + 1) % len(ck.servers)
+                ck.leaderId = leaderId
 		ck.mu.Unlock()
 
 		time.Sleep(1 * time.Millisecond)
@@ -136,6 +137,7 @@ func (ck *Clerk) PutAppend(key string, value string, op string) {
 		// 没找到leader，重新选择leader
 		ck.mu.Lock()
 		leaderId = (leaderId + 1) % len(ck.servers)
+                ck.leaderId = leaderId
 		ck.mu.Unlock()
 
 		time.Sleep(1 * time.Millisecond)
@@ -149,6 +151,31 @@ func (ck *Clerk) Append(key string, value string) {
 	ck.PutAppend(key, value, "Append")
 }
 ```
+
+### 重点
+
+在`Get`和`PutAppend`内部主要是构造请求参数然后通过RPC调用服务端的处理程序。重点关注那个for循环，本质上是自动重试，直到返回OK/ErrNoKey则跳出循环完成一次操作。
+
+每次重试都会对leaderId进行更新：`leaderId = (leaderId + 1) % len(ck.servers)`，同时更新`ck.leaderId = leaderId`以便下次请求可以直接找到目标节点。
+
+导致重试的原因有很多：
+
+- 访问到了follower身份的service节点会导致raft层的Start函数返回`return -1, -1, false`从而判断不是Leader节点，service会返回如下并导致client端重试：
+```go
+if !isLeader {
+		reply.Err = ErrWrongLeader
+		return
+	     }
+```
+- Service中的Handle有一个2秒的计时器，超过两秒还没有反馈也会导致重试：
+```go
+        timer := time.NewTimer(2000 * time.Millisecond)
+        ...
+	case <-timer.C: // 如果2秒都没提交成功，让client重试
+		reply.Err = ErrWrongLeader
+	}
+```
+- 注意每次for循环并不会改变其他参数如seqId，所以每次的请求id都是一样的，这个是后面幂等性的重要判定手段！
 
 ## 服务端
 
