@@ -1,3 +1,5 @@
+![kv](https://github.com/NUISTGY/MIT-6.824-Raft/blob/lab-3a/doc/kv.png?raw=true)
+
 > https://pdos.csail.mit.edu/6.824/labs/lab-kvraft.html
 
 在本实验中，您将使用第二实验中的Raft库构建一个容错的键值存储服务。您的键值服务将是一个复制状态机，由多个使用Raft进行复制的键值服务器组成。您的键值服务应在大多数服务器仍然存活且能够通信的情况下继续处理客户端请求，即使存在其他故障或网络分区。完成实验3后，您将已经实现了Raft交互图中显示的所有部分（Clerk、Service和Raft）。
