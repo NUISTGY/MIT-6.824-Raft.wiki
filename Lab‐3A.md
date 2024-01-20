@@ -495,6 +495,10 @@ func (kv *KVServer) applyLoop() {
 这个函数主要作用就是监听applyCh通道内有没有新数据，raft协议层的applyLoop会往applyCh内传入最新的apply日志。重点如下：
 
 - 这里会根据拿到的已经apply的日志的index去reqMap找有没有对应的OpCtx，后面要用得到
-- 
+- `prevSeq, existSeq := kv.seqMap[op.ClientId]`获取该客户端上一个seqId后面通过op.SeqId > prevSeq来进行幂等判别，重试的请求会不通过
+- `opCtx.op.Term != op.Term`上下文的term会和刚拿到的term比对，不等说明期间已经重新选举，需要让客户端重试
+- 为了线性一致性，把读操作也作为一条log写入raft等待提交后再响应RPC
+- `opCtx.value, opCtx.keyExist = kv.kvStore[op.Key]`Get操作的返回Value依托opCtx来传递
+- `opCtx.committed <- 1`唤醒handler继续执行并返回客户端
 
 
