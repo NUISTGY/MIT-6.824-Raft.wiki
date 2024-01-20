@@ -486,4 +486,9 @@ func (kv *KVServer) applyLoop() {
 
 #### StartKVServer
 
+这个函数主要是初始化服务器并启动applyLoop协程，测试程序会调用并创建服务器节点。
+
+`kv.rf = raft.Make(servers, me, persister, kv.applyCh)`这行代码可以看出kv和rf的强绑定，rf通过applyCh向应用层传输
+
 #### applyLoop
+
