@@ -1,0 +1,1 @@
+![kvraft](https://github.com/NUISTGY/MIT-6.824-Raft/blob/lab-3a/doc/kvraft.png?raw=true)
