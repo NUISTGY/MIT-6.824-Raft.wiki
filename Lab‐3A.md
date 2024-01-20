@@ -492,3 +492,9 @@ func (kv *KVServer) applyLoop() {
 
 #### applyLoop
 
+这个函数主要作用就是监听applyCh通道内有没有新数据，raft协议层的applyLoop会往applyCh内传入最新的apply日志。重点如下：
+
+- 这里会根据拿到的已经apply的日志的index去reqMap找有没有对应的OpCtx，后面要用得到
+- 
+
+
