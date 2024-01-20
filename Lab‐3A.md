@@ -470,3 +470,20 @@ func (kv *KVServer) applyLoop() {
 	}
 }
 ```
+### 重点
+
+#### RPC handler
+
+这里的handler也就是Get和PutAppend两个函数，这里统一讲一下，具体区别不大，自己看代码。主要关注这几个点：
+
+- handler内并不直接交互存取kvstore这个map
+- 写入raft日志通过这行代码体现`op.Index, op.Term, isLeader = kv.rf.Start(op)`,follower节点直接会拒掉
+- 期间会保存一个`kv.reqMap[op.Index] = opCtx`这个opCtx会在后面applyLoop中使用到
+- 结束时候注意清理掉这个opCtx：`delete(kv.reqMap, op.Index)`
+- `case <-opCtx.committed: // 阻塞等待kv完成apply该操作`到这个地方handler就等applyLoop中操作最终结果了
+- 当opCtx.committed有值后就会停止阻塞，继续执行返回结果给Clerk
+- 2秒到几计时器到期也会导致程序返回结果
+
+#### StartKVServer
+
+#### applyLoop
