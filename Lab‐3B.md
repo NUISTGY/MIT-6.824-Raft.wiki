@@ -1,4 +1,5 @@
 ![..](https://github.com/NUISTGY/MIT-6.824-Raft/blob/lab-3a/doc/snapshot1.png?raw=true)
+![..](https://github.com/NUISTGY/MIT-6.824-Raft/blob/lab-3a/doc/snapshot2.png?raw=true)
 kv层传递通知raft落地snapshot并截断日志，本质上是实现了日志压缩和快照两个功能，涉及的全是都是已apply的日志
 快照其实就是为了kv层数据的快速恢复，当然也为了raft层状态参数和日志的快速恢复
 日志压缩其实就是丢弃已经被快照状态之前的所有日志，减少rf.LogEntry日志的大小，提高系统的吞吐量
