@@ -1,1 +1,3 @@
 [如何突破raft集群写数据性能瓶颈？](https://blog.csdn.net/wang0907/article/details/129143490)
+
+[关于raft线性一致性](https://blog.csdn.net/yumWant2debug/article/details/132922962?spm=1001.2101.3001.6650.6&utm_medium=distribute.pc_relevant.none-task-blog-2%7Edefault%7EBlogCommendFromBaidu%7ERate-6-132922962-blog-121782290.235%5Ev43%5Epc_blog_bottom_relevance_base5&depth_1-utm_source=distribute.pc_relevant.none-task-blog-2%7Edefault%7EBlogCommendFromBaidu%7ERate-6-132922962-blog-121782290.235%5Ev43%5Epc_blog_bottom_relevance_base5&utm_relevant_index=11)
